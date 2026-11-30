@@ -11,7 +11,17 @@ from app.cli.content import import_content
 from app.cli.demo_history import clear_demo_activity, seed_history
 from app.cli.seed import seed_accounts
 from app.extensions import db
-from app.models import CaseView, PracticeSession, Semester, User
+from app.models import (
+    Case,
+    CaseView,
+    DiseaseTopic,
+    PracticeAttempt,
+    PracticeSession,
+    Question,
+    Semester,
+    User,
+)
+from app.models.content import CHAPTERS
 from app.services import stats as svc
 
 
@@ -75,15 +85,58 @@ def test_ai_reading_requires_exactly_one_image(client, make_user, auth_headers, 
 
 def test_week_bucketing_uses_local_timezone(app, make_user, content):
     with app.app_context():
-        seed_accounts()  # 学期 2026-09-07 开始
+        seed_accounts()  # 学期 2026-10-12 开始
         sem = db.session.scalar(select(Semester))
         student = db.session.scalar(select(User).where(User.student_no == "S2025001"))
-        # UTC 9 月 13 日 16:30 = 北京时间 9 月 14 日 00:30，属于第 2 周
-        db.session.add(CaseView(user_id=student.id, case_id="BL-0101", viewed_at=datetime(2026, 9, 13, 16, 30, tzinfo=UTC)))
+        # UTC 10 月 18 日 16:30 = 北京时间 10 月 19 日 00:30，属于第 2 周
+        db.session.add(CaseView(user_id=student.id, case_id="BL-0101", viewed_at=datetime(2026, 10, 18, 16, 30, tzinfo=UTC)))
         db.session.commit()
         weeks = svc.weekly_activity(sem, 3, svc.Scope(user_id=student.id))
     assert [w["caseViews"] for w in weeks] == [0, 1, 0]
     assert all(w["accuracy"] is None for w in weeks)  # 没有作答时正确率为空，而不是 0
+
+
+def test_chapter_mastery_follows_six_systems(app, content):
+    with app.app_context():
+        seed_accounts()
+        sem = db.session.scalar(select(Semester))
+        student = db.session.scalar(select(User).where(User.student_no == "S2025001"))
+
+        def pick(*conds):
+            return db.session.scalars(
+                select(Question)
+                .join(DiseaseTopic, DiseaseTopic.id == Question.topic_id)
+                .outerjoin(Case, Case.id == Question.case_id)
+                .where(*conds)
+                .order_by(Question.code)
+                .limit(1)
+            ).one()
+
+        adult = pick(DiseaseTopic.chapter == "腹部系统", Case.age >= svc.PEDIATRIC_AGE)
+        child = pick(DiseaseTopic.chapter.is_not(None), Case.age < svc.PEDIATRIC_AGE)
+        ct = pick(DiseaseTopic.chapter.is_(None))  # 大纲外内容（CT / MRI / X 线 / 病理）
+        at = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
+        session = PracticeSession(
+            user_id=student.id, set_id=adult.set_id, status="finished", question_count=3, started_at=at
+        )
+        db.session.add(session)
+        db.session.flush()
+        for pos, (q, ok) in enumerate([(adult, True), (child, False), (ct, True)]):
+            db.session.add(
+                PracticeAttempt(
+                    session_id=session.id, user_id=student.id, question_id=q.id, position=pos,
+                    selected=list(q.answer), is_correct=ok, answered_at=at, time_spent_ms=1000,
+                )
+            )
+        db.session.commit()
+        chapters = svc.chapter_mastery(sem, 12, svc.Scope(user_id=student.id))
+
+    # 固定按大纲顺序返回六大系统；患儿病例的题目归入小儿超声，大纲外的题目不计入
+    assert [c["chapter"] for c in chapters] == list(CHAPTERS)
+    assert {c["chapter"]: c["mastery"] for c in chapters} == {
+        "腹部系统": 100, "心脏及大血管": None, "周围血管": None,
+        "浅表器官": None, "妇科及产科": None, "小儿超声": 0,
+    }
 
 
 def test_students_cannot_read_class_stats(client, make_user, auth_headers, app, content):

@@ -141,7 +141,7 @@ def group_advice(sem: Semester, week: int, user_ids: list, show_detail: bool = F
         "本组人数": len(rows),
         "本组人均": _per_capita(rows),
         "全体学生人均（对比基准）": baseline,
-        "本组章节掌握度%": {c["chapter"]: c["mastery"] for c in chapters},
+        "本组章节掌握度%（课程六大系统，null 表示未练习）": {c["chapter"]: c["mastery"] for c in chapters},
         "学生明细": {code: _student_brief(r) for code, r in codes.items()},
     }
     system = GROUP_SYSTEM + COMMON_RULES.format(min_acc=_rules()["minAccuracy"], hours=threshold)
@@ -193,7 +193,9 @@ def _demo_group(rows: list[dict], chapters: list[dict], baseline: dict, threshol
     low_hours = [r for r in rows if r["studyHours"] < threshold]
     idle = [r for r in rows if (d := _idle_days(r["lastActive"])) is None or d >= 7]
     unanswered = [r for r in rows if r["accuracy"] is None]
-    weak = sorted((c for c in chapters if c["mastery"] < 75), key=lambda c: c["mastery"])[:2]
+    weak = sorted(
+        (c for c in chapters if c["mastery"] is not None and c["mastery"] < 75), key=lambda c: c["mastery"]
+    )[:2]
 
     issues: list[dict] = []
     tips: list[str] = []
@@ -278,9 +280,10 @@ def student_detail(sem: Semester, week: int, user: User) -> dict:
     row = svc.student_stats(sem, week, scope)[0]
     peer_scope = svc.Scope(class_id=user.class_id) if user.class_id else svc.Scope()
     peers = svc.student_stats(sem, week, peer_scope)
-    mine = {c["setId"]: c["mastery"] for c in svc.chapter_mastery(sem, week, scope)}
+    # 两者都按六大系统固定顺序返回；没有作答的为 None
+    mine = {c["chapter"]: c["mastery"] for c in svc.chapter_mastery(sem, week, scope)}
     chapters = [
-        {"setId": c["setId"], "chapter": c["chapter"], "mastery": mine.get(c["setId"]), "peerMastery": c["mastery"]}
+        {"chapter": c["chapter"], "mastery": mine[c["chapter"]], "peerMastery": c["mastery"]}
         for c in svc.chapter_mastery(sem, week, peer_scope)
     ]
     return {
@@ -337,7 +340,7 @@ def student_advice(sem: Semester, week: int, user: User, show_detail: bool = Fal
              "病例浏览": w["caseViews"], "AI判读": w["aiReads"]}
             for w in d["weeklyActivity"][-8:]
         ],
-        "章节掌握度%（该生 / 对比基准，该生为 null 表示未练习）": {
+        "章节掌握度%（课程六大系统；该生 / 对比基准，null 表示未练习）": {
             c["chapter"]: [c["mastery"], c["peerMastery"]] for c in d["chapterMastery"]
         },
         "各模块学习时长h": {m["name"]: m["value"] for m in d["moduleUsage"]},
@@ -410,10 +413,15 @@ def _demo_student(d: dict) -> dict:
     elif trend is not None and trend >= 10:
         strengths.append(f"近两周正确率比之前提升约 {trend} 个百分点，进步明显")
 
-    weakest = min(practiced, key=lambda c: c["mastery"] - c["peerMastery"], default=None)
-    if weakest and (weakest["mastery"] < 70 or weakest["mastery"] < weakest["peerMastery"] - 10):
+    def gap(c: dict) -> int:
+        """与对比基准的差距；基准没有数据时按 0 计。"""
+        return c["mastery"] - (c["peerMastery"] if c["peerMastery"] is not None else c["mastery"])
+
+    weakest = min(practiced, key=gap, default=None)
+    if weakest and (weakest["mastery"] < 70 or gap(weakest) < -10):
+        peer_text = f"{weakest['peerMastery']}%" if weakest["peerMastery"] is not None else "—"
         weak.append((
-            f"「{weakest['chapter']}」掌握度 {weakest['mastery']}%（{d['peerLabel']} {weakest['peerMastery']}%）",
+            f"「{weakest['chapter']}」掌握度 {weakest['mastery']}%（{d['peerLabel']} {peer_text}）",
             f"针对「{weakest['chapter']}」布置专项练习，并推荐相关典型病例。",
             f"重点复习「{weakest['chapter']}」，多看相关典型病例",
         ))

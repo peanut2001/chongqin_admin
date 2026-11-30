@@ -23,15 +23,23 @@ DIFFICULTIES = ("基础", "进阶", "疑难")
 GENDERS = ("Male", "Female", "Transgender", "Unknown")
 QUESTION_TYPES = ("single", "multiple", "judge")
 SET_KINDS = ("chapter", "case_diagnosis")
+# 课程大纲的六大系统，按大纲顺序；章节掌握度按此统计。
+# 「小儿超声」除了可以直接标在病种上，统计时患儿病例（见 stats.PEDIATRIC_AGE）的题目也归入此章。
+CHAPTERS = ("腹部系统", "心脏及大血管", "周围血管", "浅表器官", "妇科及产科", "小儿超声")
 
 
 class DiseaseTopic(db.Model):
     __tablename__ = "disease_topics"
-    __table_args__ = (CheckConstraint(_in("difficulty", DIFFICULTIES), name="difficulty"),)
+    __table_args__ = (
+        CheckConstraint(_in("difficulty", DIFFICULTIES), name="difficulty"),
+        CheckConstraint(_in("chapter", CHAPTERS), name="chapter"),
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)  # CASE-0001
     title: Mapped[str] = mapped_column(Text)
     system: Mapped[str] = mapped_column(Text)
+    # 所属课程章节（六大系统）；不在大纲内的内容（CT / MRI / X 线 / 病理）为空，不计入章节掌握度
+    chapter: Mapped[str | None] = mapped_column(Text)
     modality: Mapped[str] = mapped_column(Text)
     difficulty: Mapped[str] = mapped_column(Text)
     summary: Mapped[str] = mapped_column(Text)

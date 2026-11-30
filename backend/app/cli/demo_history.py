@@ -43,6 +43,12 @@ def _local(day: date, minutes: int, tz: ZoneInfo) -> datetime:
     return datetime.combine(day, time.min, tzinfo=tz) + timedelta(minutes=minutes)
 
 
+def _has_national_day(week_start: date) -> bool:
+    """该教学周是否与国庆假期（10 月 1～7 日）重叠；这一周学习量偏少。"""
+    holiday = date(week_start.year, 10, 1)
+    return week_start <= holiday + timedelta(days=6) and holiday <= week_start + timedelta(days=6)
+
+
 def seed_history(seed: int = 42, now: datetime | None = None) -> dict[str, int]:
     """为演示学生生成本学期（第 1 周至今）的练习、浏览、判读记录；会先清除旧的演示记录。"""
     clear_demo_activity()
@@ -82,8 +88,8 @@ def seed_history(seed: int = 42, now: datetime | None = None) -> dict[str, int]:
         skill = rng.uniform(0.42, 0.55) if low else rng.uniform(0.62, 0.9)
 
         for week in range(1, week_now + 1):
-            factor = 0.45 if week == 4 else 1.0  # 第 4 周国庆假期
             week_start = sem.start_date + timedelta(days=(week - 1) * 7)
+            factor = 0.45 if _has_national_day(week_start) else 1.0
 
             def when() -> datetime | None:
                 day = week_start + timedelta(days=rng.randrange(7))

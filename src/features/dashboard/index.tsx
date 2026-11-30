@@ -114,7 +114,7 @@ export function Dashboard() {
                 showClassData ? 'xl:grid-cols-4' : 'xl:grid-cols-3'
               )}
             >
-              <Panel title='章节掌握度' desc='按练习集统计的作答正确率'>
+              <Panel title='章节掌握度' desc='按课程六大系统统计的作答正确率'>
                 <ChapterMasteryRadar data={chapterMastery ?? []} />
               </Panel>
               <Panel title='学习行为构成' desc='本学期各类学习次数占比'>

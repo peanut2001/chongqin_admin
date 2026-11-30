@@ -15,7 +15,11 @@ export type WeeklyActivity = {
   accuracy: number | null
 }
 
-export type ChapterMastery = { setId: string; chapter: string; mastery: number }
+/**
+ * 章节掌握度：固定按课程六大系统（大纲顺序）返回六项；mastery 为 null 表示还没有作答。
+ * 患儿病例的题目归入「小儿超声」，CT / MRI / X 线 / 病理等大纲外内容不计入。
+ */
+export type ChapterMastery = { chapter: string; mastery: number | null }
 
 export type ModuleUsage = { key: string; name: string; value: number }
 
@@ -114,11 +118,8 @@ export type StudentDetail = {
   peerLabel: string
   peer: PerCapita
   weeklyActivity: WeeklyActivity[]
-  /** mastery 为 null 表示该生还没练习这一章 */
-  chapterMastery: (Omit<ChapterMastery, 'mastery'> & {
-    mastery: number | null
-    peerMastery: number
-  })[]
+  /** mastery / peerMastery 为 null 表示该生 / 对比基准还没练习这一章 */
+  chapterMastery: (ChapterMastery & { peerMastery: number | null })[]
   moduleUsage: ModuleUsage[]
   aiAgreement: Record<'一致' | '部分一致' | '不一致' | '未自评', number>
 }

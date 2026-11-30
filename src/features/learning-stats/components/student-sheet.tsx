@@ -274,7 +274,9 @@ function WeeklyTrend({ weeks }: { weeks: WeeklyActivity[] }) {
 /* ===================== 章节掌握度 ===================== */
 
 function Chapters({ d }: { d: StudentDetail }) {
-  if (d.chapterMastery.length === 0) {
+  if (
+    d.chapterMastery.every((c) => c.mastery === null && c.peerMastery === null)
+  ) {
     return <p className='text-sm text-muted-foreground'>暂无章节练习数据。</p>
   }
   return (
@@ -282,20 +284,23 @@ function Chapters({ d }: { d: StudentDetail }) {
       {d.chapterMastery.map((c) => {
         const low =
           c.mastery !== null &&
-          (c.mastery < 60 || c.mastery < c.peerMastery - 10)
+          (c.mastery < 60 ||
+            (c.peerMastery !== null && c.mastery < c.peerMastery - 10))
         return (
-          <li key={c.setId} className='flex items-center gap-3 text-sm'>
-            <span className='w-20 shrink-0 truncate'>{c.chapter}</span>
+          <li key={c.chapter} className='flex items-center gap-3 text-sm'>
+            <span className='w-24 shrink-0 truncate'>{c.chapter}</span>
             <div className='relative flex-1'>
               <SimpleProgress
                 value={c.mastery ?? 0}
                 indicatorClassName={low ? 'bg-destructive' : undefined}
               />
-              <span
-                className='absolute -top-1 h-4 w-0.5 rounded bg-foreground/60'
-                style={{ left: `${c.peerMastery}%` }}
-                title={`${d.peerLabel} ${c.peerMastery}%`}
-              />
+              {c.peerMastery !== null && (
+                <span
+                  className='absolute -top-1 h-4 w-0.5 rounded bg-foreground/60'
+                  style={{ left: `${c.peerMastery}%` }}
+                  title={`${d.peerLabel} ${c.peerMastery}%`}
+                />
+              )}
             </div>
             <span
               className={cn(
@@ -307,7 +312,7 @@ function Chapters({ d }: { d: StudentDetail }) {
             >
               {c.mastery === null ? '未练习' : `${c.mastery}%`}
               <span className='ms-1 text-muted-foreground'>
-                / {c.peerMastery}%
+                / {c.peerMastery === null ? '—' : `${c.peerMastery}%`}
               </span>
             </span>
           </li>

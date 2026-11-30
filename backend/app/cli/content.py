@@ -51,6 +51,8 @@ class TopicIn(_M):
     id: str
     title: str
     system: str
+    # 课程大纲章节（六大系统，见 models.content.CHAPTERS）；不在大纲内的病种不填
+    chapter: Literal["腹部系统", "心脏及大血管", "周围血管", "浅表器官", "妇科及产科", "小儿超声"] | None = None
     modality: str
     difficulty: Literal["基础", "进阶", "疑难"]
     summary: str

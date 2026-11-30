@@ -17,12 +17,13 @@ seed_cli = AppGroup("seed", help="演示数据管理")
 
 DEMO_PASSWORD = "demo1234"
 
+# 课程共 36 学时，每次课 3 学时，共 12 次课 → 12 个教学周（国庆后开课）
 SEMESTER = {
     "name": "2026-2027 学年第一学期",
     "course": "医学影像诊断学（研究生）",
-    "start_date": date(2026, 9, 7),
-    "end_date": date(2027, 1, 10),
-    "total_weeks": 18,
+    "start_date": date(2026, 10, 12),
+    "end_date": date(2027, 1, 3),
+    "total_weeks": 12,
 }
 CLASS_NAMES = ["2025 级影像硕士 1 班", "2025 级影像硕士 2 班"]
 

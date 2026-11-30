@@ -11,7 +11,6 @@ import {
 } from '@/lib/echarts'
 import { cn } from '@/lib/utils'
 import { DonutChart, EChart, type DonutItem } from '@/components/echart'
-import { SimpleProgress } from '@/components/simple-progress'
 import {
   type ChapterMastery,
   type Kpis,
@@ -314,12 +313,16 @@ export function AccuracyTrend({ data }: { data: WeeklyActivity[] }) {
   )
 }
 
-/** 章节掌握度：雷达图（低于 60% 的章节标红）；不足 3 个章节时用进度条 */
+const masteryText = (v: number | null) => (v === null ? '未练习' : `${v}%`)
+
+/** 章节掌握度：课程六大系统的雷达图（低于 60% 的标红，还没作答的显示「未练习」） */
 export function ChapterMasteryRadar({ data }: { data: ChapterMastery[] }) {
   const t = useChartTheme()
   const option = useMemo(() => {
     const color = t.series.practice
     const byName = new Map(data.map((c) => [c.chapter, c.mastery]))
+    const tone = (v: number | null) =>
+      v === null ? 'm' : v < WEAK_MASTERY ? 'w' : 'v'
     return {
       ...baseOption(t),
       animationDuration: 1400,
@@ -330,27 +333,37 @@ export function ChapterMasteryRadar({ data }: { data: ChapterMastery[] }) {
           tooltipHtml(
             '章节掌握度',
             data.map((c) => ({
-              color: c.mastery < WEAK_MASTERY ? t.destructive : color,
+              color:
+                c.mastery === null
+                  ? t.mutedForeground
+                  : c.mastery < WEAK_MASTERY
+                    ? t.destructive
+                    : color,
               name: c.chapter,
-              value: `${c.mastery}%`,
+              value: masteryText(c.mastery),
             }))
           ),
       },
       radar: {
         center: ['50%', '54%'],
-        radius: '64%',
+        // 半径与轴名间距留足左右两侧空间：手机上「心脏及大血管」这类长轴名不被裁掉
+        radius: '58%',
+        axisNameGap: 8,
+        // 从顶部按大纲顺序顺时针排列
+        clockwise: true,
         splitNumber: 4,
         shape: 'polygon',
         indicator: data.map((c) => ({ name: c.chapter, max: 100 })),
         axisName: {
           formatter: (name: string) => {
-            const v = byName.get(name) ?? 0
-            return `{n|${name}}\n{${v < WEAK_MASTERY ? 'w' : 'v'}|${v}%}`
+            const v = byName.get(name) ?? null
+            return `{n|${name}}\n{${tone(v)}|${masteryText(v)}}`
           },
           rich: {
             n: { color: t.mutedForeground, fontSize: 11, lineHeight: 16 },
             v: { color: t.foreground, fontSize: 12, fontWeight: 600 },
             w: { color: t.destructive, fontSize: 12, fontWeight: 600 },
+            m: { color: t.mutedForeground, fontSize: 11 },
           },
         },
         axisLine: { lineStyle: { color: t.border } },
@@ -373,44 +386,14 @@ export function ChapterMasteryRadar({ data }: { data: ChapterMastery[] }) {
             ]),
           },
           emphasis: { lineStyle: { width: 3 } },
-          data: [{ name: '掌握度', value: data.map((c) => c.mastery) }],
+          // 未练习的章节按 0 画（图形向内收），轴名下方标注「未练习」
+          data: [{ name: '掌握度', value: data.map((c) => c.mastery ?? 0) }],
         },
       ],
     }
   }, [data, t])
 
-  if (data.length === 0) return <Empty text='暂无作答数据' />
-  if (data.length < 3) return <ChapterMasteryList data={data} />
+  if (data.every((c) => c.mastery === null))
+    return <Empty text='暂无作答数据' />
   return <EChart option={option} height={300} />
-}
-
-function ChapterMasteryList({ data }: { data: ChapterMastery[] }) {
-  return (
-    <ul className='space-y-4'>
-      {data.map((c) => {
-        const weak = c.mastery < WEAK_MASTERY
-        return (
-          <li key={c.setId} className='space-y-1.5'>
-            <div className='flex items-center justify-between text-sm'>
-              <span className='font-medium'>{c.chapter}</span>
-              <span
-                className={cn(
-                  'text-xs tabular-nums',
-                  weak
-                    ? 'font-medium text-rose-600 dark:text-rose-400'
-                    : 'text-muted-foreground'
-                )}
-              >
-                {c.mastery}%
-              </span>
-            </div>
-            <SimpleProgress
-              value={c.mastery}
-              indicatorClassName={weak ? 'bg-rose-500' : 'bg-primary'}
-            />
-          </li>
-        )
-      })}
-    </ul>
-  )
 }

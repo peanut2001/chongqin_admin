@@ -4,6 +4,8 @@
 - 统计对象：按班级 / 全体统计时，只包含该学期授课班级（semester_classes）的学生。
 - 教学周：按 APP_TZ（北京时间）的日期计算，(日期 - 学期开始日) // 7 + 1；只统计第 1 周到当前周。
 - practice：该周作答的题目数；accuracy：该周 正确数 / 作答数 × 100，无作答时为 None（图表显示空缺而非 0）。
+- 章节掌握度：按课程大纲六大系统（病种的 chapter）统计正确率；患儿病例（< 14 岁）的题目归入「小儿超声」，
+             大纲外内容（CT / MRI / X 线 / 病理）不计入。
 - 学习时长：练习时长（每次练习最多计 60 分钟；未交卷的按每题 1 分钟估算）
            + 病例浏览时长（每次最多 30 分钟，未上报时长按 3 分钟计）+ 每次 AI 判读 5 分钟。
 - 需关注：正确率 < ATTENTION_ACCURACY，或学习时长低于按学期进度折算的阈值
@@ -21,7 +23,12 @@ from sqlalchemy import text
 
 from app.extensions import db
 from app.models import Semester
+from app.models.content import CHAPTERS
 from app.services.timeutil import iso
+
+# 章节掌握度：患者年龄低于此值（儿科口径 < 14 岁）的病例题目归入「小儿超声」
+PEDIATRIC_AGE = 14
+PEDIATRIC_CHAPTER = "小儿超声"
 
 AI_READING_SECONDS = 5 * 60
 DEFAULT_VIEW_SECONDS = 3 * 60
@@ -126,23 +133,38 @@ def weekly_activity(sem: Semester, current_week: int, scope: Scope) -> list[dict
 
 
 def chapter_mastery(sem: Semester, current_week: int, scope: Scope) -> list[dict]:
-    params = {**semester_window(sem, current_week), **scope.params()}
+    """按课程六大系统统计作答正确率，固定按大纲顺序返回六项；没有作答的章节 mastery 为 None。
+
+    题目按所属病种的章节归类；关联患儿病例（年龄 < PEDIATRIC_AGE）的题目归入「小儿超声」。
+    病种没有章节（CT / MRI / X 线 / 病理等大纲外内容）的题目不计入。
+    """
+    params = {
+        **semester_window(sem, current_week),
+        **scope.params(),
+        "pediatric_age": PEDIATRIC_AGE,
+        "pediatric": PEDIATRIC_CHAPTER,
+    }
     sql = f"""
         WITH scope AS ({scope.users_sql()})
-        SELECT qs.id AS set_id, qs.short_name, COUNT(*) AS answered,
-               COUNT(*) FILTER (WHERE pa.is_correct) AS correct
+        SELECT CASE WHEN c.age < CAST(:pediatric_age AS integer) THEN CAST(:pediatric AS text)
+                    ELSE t.chapter END AS chapter,
+               COUNT(*) AS answered, COUNT(*) FILTER (WHERE pa.is_correct) AS correct
         FROM practice_attempts pa
         JOIN questions q ON q.id = pa.question_id
-        JOIN question_sets qs ON qs.id = q.set_id
+        JOIN disease_topics t ON t.id = q.topic_id
+        LEFT JOIN cases c ON c.id = q.case_id
         WHERE pa.answered_at IS NOT NULL AND pa.answered_at >= :start_ts
           AND pa.user_id IN (SELECT id FROM scope)
-        GROUP BY qs.id, qs.short_name, qs.sort_order
-        ORDER BY qs.sort_order
+          AND t.chapter IS NOT NULL
+        GROUP BY 1
     """
+    rows = {r.chapter: r for r in db.session.execute(text(sql), params)}
     return [
-        {"setId": r.set_id, "chapter": r.short_name, "mastery": round(r.correct * 100 / r.answered)}
-        for r in db.session.execute(text(sql), params)
-        if r.answered
+        {
+            "chapter": ch,
+            "mastery": round(rows[ch].correct * 100 / rows[ch].answered) if ch in rows else None,
+        }
+        for ch in CHAPTERS
     ]
 
 
