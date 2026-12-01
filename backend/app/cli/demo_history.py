@@ -77,7 +77,9 @@ def seed_history(seed: int = 42, now: datetime | None = None) -> dict[str, int]:
     case_ids = db.session.scalars(
         select(Case.id).where(Case.is_published.is_(True)).order_by(Case.sort_order)
     ).all()
-    samples = db.session.scalars(select(AiSample).order_by(AiSample.sort_order)).all()
+    samples = db.session.scalars(
+        select(AiSample).where(AiSample.is_active.is_(True)).order_by(AiSample.sort_order)
+    ).all()
     if not case_ids or not sets:
         raise click.ClickException("请先运行 flask content import 导入教学内容。")
 

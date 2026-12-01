@@ -298,9 +298,14 @@ def import_content(content_dir: Path, prune: bool = False) -> dict[str, int]:
                 "case_image_id": case_image_uuid(s.image.case_id, s.image.position) if s.image else None,
                 "demo_result": s.demo_result,
                 "sort_order": s.sort_order,
+                "is_active": True,
             }
             for s in data["ai"].samples
         ],
+    )
+    # 文件中已移除的示例只停用（判读记录仍引用它们）
+    db.session.execute(
+        update(AiSample).where(AiSample.id.not_in([s.id for s in data["ai"].samples])).values(is_active=False)
     )
     _upsert(AppSetting, [{"key": "ai_modalities", "value": data["ai"].modalities}], key="key")
 

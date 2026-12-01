@@ -1,188 +1,208 @@
 {
  "modalities": [
-  "胸部 CT",
-  "胸部 X 线",
-  "头颅 MRI",
-  "腹部 CT",
-  "病理切片"
+  "腹部超声",
+  "心脏超声",
+  "血管超声",
+  "浅表器官超声",
+  "妇产超声",
+  "小儿超声"
  ],
  "samples": [
   {
-   "id": "S-01",
-   "name": "胸部 CT · 肺结节",
-   "modality": "胸部 CT",
-   "topicId": "CASE-0001",
+   "id": "S-11",
+   "name": "腹部超声 · 肝左叶占位",
+   "modality": "腹部超声",
+   "topicId": "CASE-0013",
    "image": {
-    "caseId": "BL-0101",
+    "caseId": "BL-1312",
     "position": 1
    },
    "demoResult": {
     "findings": [
      {
-      "label": "右肺上叶结节（分叶、毛刺）",
-      "confidence": 0.94,
+      "label": "肝左叶低回声实性团块（约 66×45 mm），回声较均匀",
+      "confidence": 0.93,
       "box": {
-       "x": 22,
-       "y": 28,
-       "w": 18,
-       "h": 16
-      }
-     },
-     {
-      "label": "胸膜凹陷",
-      "confidence": 0.81,
-      "box": {
-       "x": 14,
+       "x": 36,
        "y": 24,
-       "w": 10,
-       "h": 12
+       "w": 47,
+       "h": 36
       }
      },
      {
-      "label": "纵隔淋巴结稍大",
-      "confidence": 0.63,
-      "box": {
-       "x": 46,
-       "y": 40,
-       "w": 9,
-       "h": 9
-      }
+      "label": "边界清楚，肝包膜轻度外凸",
+      "confidence": 0.8
+     },
+     {
+      "label": "团块内见细线状高回声",
+      "confidence": 0.64
      }
     ],
-    "impression": "右肺上叶实性结节，恶性风险较高（Lung-RADS 4B），建议结合增强 CT 与病理检查。",
+    "impression": "肝左叶边界清楚的低回声实性占位，仅凭灰阶超声难以定性，需结合超声造影或增强 MRI 及 AFP 等，鉴别肝细胞癌、肝腺瘤、血管平滑肌脂肪瘤等富血供病变。",
     "suggestions": [
-     "增强 CT 评估强化特点",
-     "CT 引导下穿刺活检",
-     "必要时行 PET-CT 分期"
+     "超声造影观察动脉期增强方式与廓清时间",
+     "结合乙肝 / 丙肝病毒标志物与 AFP",
+     "评估病灶与门静脉、肝静脉的关系"
     ],
-    "elapsedMs": 1820
+    "elapsedMs": 1640
    },
    "sortOrder": 0
   },
   {
-   "id": "S-02",
-   "name": "胸部 X 线 · 实变影",
-   "modality": "胸部 X 线",
-   "topicId": "CASE-0002",
+   "id": "S-12",
+   "name": "心脏超声 · 三尖瓣异常回声",
+   "modality": "心脏超声",
+   "topicId": "CASE-0036",
    "image": {
-    "caseId": "BL-0201",
+    "caseId": "BL-3609",
     "position": 1
    },
    "demoResult": {
     "findings": [
      {
-      "label": "右肺中叶实变影",
-      "confidence": 0.91,
+      "label": "三尖瓣上团块状中等回声附着（约 12×14 mm）",
+      "confidence": 0.9,
       "box": {
-       "x": 18,
-       "y": 45,
-       "w": 26,
-       "h": 20
-      }
-     },
-     {
-      "label": "支气管充气征",
-      "confidence": 0.77,
-      "box": {
-       "x": 26,
-       "y": 50,
-       "w": 10,
-       "h": 10
-      }
-     }
-    ],
-    "impression": "右肺中叶大片实变，考虑大叶性肺炎可能。",
-    "suggestions": [
-     "结合血常规及 CRP",
-     "抗感染治疗后 2-4 周复查"
-    ],
-    "elapsedMs": 960
-   },
-   "sortOrder": 1
-  },
-  {
-   "id": "S-03",
-   "name": "头颅 MRI · DWI 高信号",
-   "modality": "头颅 MRI",
-   "topicId": "CASE-0005",
-   "image": {
-    "caseId": "BL-0501",
-    "position": 1
-   },
-   "demoResult": {
-    "findings": [
-     {
-      "label": "右侧基底节区 DWI 高信号",
-      "confidence": 0.96,
-      "box": {
-       "x": 54,
-       "y": 38,
-       "w": 16,
-       "h": 18
-      }
-     },
-     {
-      "label": "右侧放射冠受累",
-      "confidence": 0.84,
-      "box": {
-       "x": 56,
-       "y": 24,
-       "w": 12,
+       "x": 41,
+       "y": 52,
+       "w": 9,
        "h": 12
       }
      }
     ],
-    "impression": "右侧大脑中动脉供血区急性脑梗死可能性大。",
+    "impression": "心尖四腔心切面示三尖瓣上团块状回声附着；结合发热病史，首先考虑感染性心内膜炎赘生物，需与瓣膜肿瘤（如乳头状弹力纤维瘤）、血栓鉴别。",
     "suggestions": [
-     "结合 ADC 图确认扩散受限",
-     "评估 DWI-FLAIR 不匹配",
-     "完善 MRA / CTA 评估责任血管"
+     "动态观察团块活动度及与瓣叶的附着关系",
+     "必要时行经食管超声心动图",
+     "结合多次血培养，按 Duke 标准综合判断"
     ],
-    "elapsedMs": 2140
+    "elapsedMs": 1980
    },
-   "sortOrder": 2
+   "sortOrder": 1
   },
   {
-   "id": "S-04",
-   "name": "腹部 CT · 肝占位",
-   "modality": "腹部 CT",
-   "topicId": "CASE-0003",
+   "id": "S-13",
+   "name": "浅表器官超声 · 甲状腺结节",
+   "modality": "浅表器官超声",
+   "topicId": "CASE-0028",
    "image": {
-    "caseId": "BL-0301",
+    "caseId": "BL-2802",
     "position": 1
    },
    "demoResult": {
     "findings": [
      {
-      "label": "肝 S8 段富血供占位",
+      "label": "甲状腺左叶椭圆形等回声实性结节，边界清楚",
       "confidence": 0.92,
       "box": {
-       "x": 20,
-       "y": 22,
-       "w": 22,
-       "h": 20
+       "x": 63,
+       "y": 15,
+       "w": 34,
+       "h": 60
       }
      },
      {
-      "label": "肝脏表面结节状（肝硬化）",
-      "confidence": 0.79,
+      "label": "结节周边细薄低回声晕（声晕）",
+      "confidence": 0.81
+     },
+     {
+      "label": "内部回声均匀，未见微钙化",
+      "confidence": 0.7
+     }
+    ],
+    "impression": "甲状腺左叶边界清楚、伴细薄声晕的等回声实性结节（ACR TI-RADS 3 类），倾向良性滤泡性病变；结节较大（约 4.3 cm），建议细针穿刺细胞学检查。",
+    "suggestions": [
+     "彩色多普勒观察结节周边与内部血流分布",
+     "评估气管受压情况及颈部淋巴结",
+     "滤泡性病变细胞学难以区分良恶性，必要时诊断性腺叶切除"
+    ],
+    "elapsedMs": 1420
+   },
+   "sortOrder": 2
+  },
+  {
+   "id": "S-14",
+   "name": "妇产超声 · 宫角区孕囊",
+   "modality": "妇产超声",
+   "topicId": "CASE-0022",
+   "image": {
+    "caseId": "BL-2209",
+    "position": 1
+   },
+   "demoResult": {
+    "findings": [
+     {
+      "label": "子宫体旁孕囊样无回声，与宫体相连（宫角区）",
+      "confidence": 0.88,
       "box": {
-       "x": 10,
-       "y": 18,
-       "w": 40,
-       "h": 40
+       "x": 41,
+       "y": 31,
+       "w": 24,
+       "h": 30
+      }
+     },
+     {
+      "label": "孕囊内见胚芽样回声",
+      "confidence": 0.78,
+      "box": {
+       "x": 46,
+       "y": 37,
+       "w": 8,
+       "h": 9
       }
      }
     ],
-    "impression": "肝硬化背景下富血供占位，符合 LI-RADS 5，考虑肝细胞癌。",
+    "impression": "孕囊位于子宫体旁并与宫体相连，需高度警惕间质部（宫角）妊娠；应明确宫腔内有无孕囊及孕囊周围肌层厚度，与偏心性宫内妊娠鉴别。",
     "suggestions": [
-     "结合 AFP 等肿瘤标志物",
-     "评估门静脉癌栓",
-     "MDT 讨论治疗方案"
+     "多切面观察孕囊与宫腔、输卵管间质部的关系（间质线征）",
+     "测量孕囊周围肌层厚度，观察胚胎心管搏动",
+     "结合血 β-hCG，评估盆腔积液以警惕破裂"
     ],
-    "elapsedMs": 2460
+    "elapsedMs": 1760
    },
    "sortOrder": 3
+  },
+  {
+   "id": "S-15",
+   "name": "血管超声 · 颊部搏动性包块",
+   "modality": "血管超声",
+   "topicId": "CASE-0034",
+   "image": {
+    "caseId": "BL-3411",
+    "position": 1
+   },
+   "demoResult": {
+    "findings": [
+     {
+      "label": "囊性包块内红蓝双向涡流（「阴阳征」）",
+      "confidence": 0.95,
+      "box": {
+       "x": 25,
+       "y": 24,
+       "w": 54,
+       "h": 46
+      }
+     },
+     {
+      "label": "包块底部五彩镶嵌湍流，提示瘤颈与供血动脉相通",
+      "confidence": 0.7,
+      "box": {
+       "x": 53,
+       "y": 59,
+       "w": 17,
+       "h": 11
+      }
+     }
+    ],
+    "impression": "颊部囊性包块内见典型「阴阳征」，结合外伤史符合假性动脉瘤（面动脉分支来源可能），建议频谱多普勒确认瘤颈处往返血流。",
+    "suggestions": [
+     "瘤颈处频谱多普勒观察「往返」血流频谱",
+     "追踪供血动脉来源，测量瘤颈宽度",
+     "与血管瘤、血肿、动静脉瘘鉴别"
+    ],
+    "elapsedMs": 1530
+   },
+   "sortOrder": 4
   }
  ]
 }

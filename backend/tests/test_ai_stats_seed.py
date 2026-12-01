@@ -5,13 +5,14 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.cli.content import import_content
 from app.cli.demo_history import clear_demo_activity, seed_history
 from app.cli.seed import seed_accounts
 from app.extensions import db
 from app.models import (
+    AiSample,
     Case,
     CaseView,
     DiseaseTopic,
@@ -48,7 +49,7 @@ def test_ai_reading_with_sample_and_agreement(client, make_user, auth_headers, c
     assert missing.status_code == 422  # 必须先写判读意见
 
     resp = client.post(
-        "/api/ai/readings", data={"sampleId": sample["id"], "modality": sample["modality"], "opinion": "考虑肺癌"}, headers=h
+        "/api/ai/readings", data={"sampleId": sample["id"], "modality": sample["modality"], "opinion": "考虑肝占位"}, headers=h
     )
     assert resp.status_code == 201
     reading = resp.get_json()
@@ -61,12 +62,29 @@ def test_ai_reading_with_sample_and_agreement(client, make_user, auth_headers, c
     assert listing["total"] == 1
 
 
+def test_inactive_samples_are_hidden(app, client, make_user, auth_headers, content):
+    """内容文件中移除的示例只停用：不再出现在列表中，也不能再用于判读。"""
+    make_user("s@test.com")
+    h = auth_headers("s@test.com")
+    with app.app_context():
+        db.session.execute(update(AiSample).where(AiSample.id == "S-11").values(is_active=False))
+        db.session.commit()
+    data = client.get("/api/ai/samples", headers=h).get_json()
+    ids = [s["id"] for s in data["samples"]]
+    assert ids and "S-11" not in ids
+    assert all("超声" in s["modality"] for s in data["samples"])
+    resp = client.post(
+        "/api/ai/readings", data={"sampleId": "S-11", "modality": "腹部超声", "opinion": "肝占位"}, headers=h
+    )
+    assert resp.status_code == 404
+
+
 def test_ai_upload_uses_expiring_signed_url(client, make_user, auth_headers, content):
     make_user("s@test.com")
     h = auth_headers("s@test.com")
     resp = client.post(
         "/api/ai/readings",
-        data={"file": (io.BytesIO(_png()), "x.png"), "modality": "胸部 CT", "opinion": "未见明显异常"},
+        data={"file": (io.BytesIO(_png()), "x.png"), "modality": "腹部超声", "opinion": "未见明显异常"},
         headers=h,
         content_type="multipart/form-data",
     )
@@ -79,7 +97,7 @@ def test_ai_upload_uses_expiring_signed_url(client, make_user, auth_headers, con
 def test_ai_reading_requires_exactly_one_image(client, make_user, auth_headers, content):
     make_user("s@test.com")
     h = auth_headers("s@test.com")
-    resp = client.post("/api/ai/readings", data={"modality": "胸部 CT", "opinion": "看不出"}, headers=h)
+    resp = client.post("/api/ai/readings", data={"modality": "腹部超声", "opinion": "看不出"}, headers=h)
     assert resp.status_code == 422
 
 

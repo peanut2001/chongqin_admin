@@ -59,7 +59,9 @@ def reading_dict(r: AiReading) -> dict:
 @bp.get("/ai/samples")
 @auth_required()
 def samples():
-    rows = db.session.scalars(select(AiSample).order_by(AiSample.sort_order)).all()
+    rows = db.session.scalars(
+        select(AiSample).where(AiSample.is_active.is_(True)).order_by(AiSample.sort_order)
+    ).all()
     cfg = ai_model.active_config()
     return {
         # 当前判读引擎：已启用模型时为 model（只给出模型名称），否则为演示结果
@@ -122,7 +124,7 @@ def create_reading():
     upload = None
     if form.sample_id:
         sample = db.session.get(AiSample, form.sample_id)
-        if sample is None:
+        if sample is None or not sample.is_active:
             raise not_found("示例影像")
         modality = sample.modality
     else:

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { getRouteApi } from '@tanstack/react-router'
 import {
   ArrowRight,
+  Check,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -17,7 +19,6 @@ import {
   PartyPopper,
   PenLine,
   RotateCcw,
-  ScanEye,
   ScanSearch,
   ShieldAlert,
   Sparkles,
@@ -48,13 +49,24 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { DefaultHeader } from '@/components/layout/default-header'
 import { Main } from '@/components/layout/main'
-import { MedicalImagePlaceholder } from '@/components/medical-image-placeholder'
 import {
   useAiReadings,
   useAiSamples,
   useCreateReading,
   useSetAgreement,
 } from './api'
+import { CaseTraining } from './case-training'
+import {
+  EngineStatus,
+  FittedImage,
+  ModeSwitch,
+  PageTitle,
+  Section,
+  Thumb,
+  ToolButton,
+  WORKSPACE_H,
+  type Annotation,
+} from './components/workspace'
 import {
   agreements,
   type Agreement,
@@ -66,11 +78,7 @@ const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif'
 const PAGE_SIZE = 20
 
-/**
- * 工作区占满一屏（减去顶栏、标题栏与边距），面板内各自滚动。
- * 须写成完整类名，Tailwind 才能扫描生成样式。
- */
-const WORKSPACE_H = 'lg:h-[calc(100svh-11.5rem)] lg:min-h-[600px]'
+const route = getRouteApi('/_authenticated/ai-reading/')
 
 const agreementStyle: Record<
   Agreement,
@@ -104,10 +112,23 @@ const dateFmt = new Intl.DateTimeFormat('zh-CN', {
 })
 
 const OPINION_PLACEHOLDER = `请先独立读片，再查看 AI 结果。例如：
-影像所见：右肺上叶见一类圆形结节，边缘可见毛刺…
-初步诊断：考虑周围型肺癌，需与结核球鉴别`
+超声所见：肝右叶见一高回声结节，边界清楚，内部呈网格状…
+初步诊断：考虑肝血管瘤，需与肝细胞癌鉴别`
 
 export function AiReading() {
+  const { mode } = route.useSearch()
+  return (
+    <>
+      <DefaultHeader />
+      <Main className='space-y-4'>
+        {mode === 'case' ? <CaseTraining /> : <SingleReading />}
+      </Main>
+    </>
+  )
+}
+
+/** 单图判读：先独立读片写下判读意见，再与 AI 结果对照、自评 */
+function SingleReading() {
   const { data: meta } = useAiSamples()
   const samples = meta?.samples ?? []
   const modalities = meta?.modalities ?? []
@@ -235,60 +256,56 @@ export function AiReading() {
   const result = create.isPending ? null : (reading?.result ?? null)
   const engineModel = meta?.engine.mode === 'model' ? meta.engine.model : null
   const boxCount = result?.findings.filter((f) => f.box).length ?? 0
+  // 编号与「异常发现」列表一致；没有定位框的所见不画框
+  const annotations: Annotation[] =
+    showBoxes && result
+      ? result.findings.flatMap((f, i) =>
+          f.box
+            ? [
+                {
+                  index: i,
+                  tag: `${(f.confidence * 100).toFixed(0)}%`,
+                  box: f.box,
+                },
+              ]
+            : []
+        )
+      : []
   // 当前步骤：1 独立判读 → 2 AI 判读 → 3 对照自评（自评后全部完成）
   const step = !reading || create.isPending ? (create.isPending ? 2 : 1) : 3
   const done = !!reading?.agreement && !create.isPending
 
   return (
     <>
-      <DefaultHeader />
+      {/* ===== 标题栏：模式切换 + 判读引擎 + 判读记录（流程步骤在查看器工具栏中间） ===== */}
+      <div className='flex flex-wrap items-center gap-x-6 gap-y-3'>
+        <PageTitle subtitle='先独立读片写下判读意见，再与 AI 结果对照' />
+        <ModeSwitch />
 
-      <Main className='space-y-4'>
-        {/* ===== 标题栏：流程步骤 + 判读引擎 + 判读记录 ===== */}
-        <div className='flex flex-wrap items-center gap-x-6 gap-y-3'>
-          <div className='flex items-center gap-3'>
-            <span className='flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm'>
-              <ScanEye className='size-5' />
-            </span>
-            <div>
-              <h1 className='text-lg leading-tight font-semibold'>
-                AI 影像判读
-              </h1>
-              <p className='text-xs text-muted-foreground'>
-                先独立读片写下判读意见，再与 AI 结果对照
-              </p>
-            </div>
-          </div>
-
-          <Stepper step={step} done={done} />
-
-          <div className='ms-auto flex items-center gap-2'>
-            {meta && <EngineStatus model={engineModel} />}
-            <Button variant='outline' onClick={() => setShowHistory(true)}>
-              <History />
-              判读记录
-            </Button>
-          </div>
+        <div className='ms-auto flex items-center gap-2'>
+          {meta && <EngineStatus model={engineModel} />}
+          <Button variant='outline' onClick={() => setShowHistory(true)}>
+            <History />
+            判读记录
+          </Button>
         </div>
+      </div>
 
-        <div
-          className={cn(
-            'grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]',
-            WORKSPACE_H
-          )}
-        >
-          {/* ===== 影像查看器 ===== */}
-          <Card className='min-h-0 gap-0 overflow-hidden border-zinc-800 bg-zinc-950 py-0 text-zinc-100 lg:flex lg:flex-col'>
-            {/* 工具栏 */}
-            <div className='flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2'>
-              <span className='flex min-w-0 items-center gap-2'>
-                <Badge className='shrink-0 border-0 bg-white/10 text-zinc-100'>
-                  {modality || '—'}
-                </Badge>
-                <span className='truncate text-sm font-medium'>
-                  {imageName}
-                </span>
-              </span>
+      <div
+        className={cn(
+          'grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]',
+          WORKSPACE_H
+        )}
+      >
+        {/* ===== 影像查看器 ===== */}
+        <Card className='min-h-0 gap-0 overflow-hidden border-zinc-800 bg-zinc-950 py-0 text-zinc-100 lg:flex lg:flex-col'>
+          {/* 工具栏三段：影像名称 | 流程步骤（居中）| 查看工具 */}
+          <div className='grid min-h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-white/10 px-3 py-2'>
+            <div className='flex min-w-0 items-center gap-2'>
+              <Badge className='shrink-0 border-0 bg-white/10 text-zinc-100'>
+                {modality || '—'}
+              </Badge>
+              <span className='truncate text-sm font-medium'>{imageName}</span>
               {!sample && file && (
                 <Select value={modality} onValueChange={setUploadModality}>
                   <SelectTrigger
@@ -306,288 +323,301 @@ export function AiReading() {
                   </SelectContent>
                 </Select>
               )}
-              <div className='ms-auto flex items-center gap-1'>
-                <ToolButton
-                  label={showBoxes ? '隐藏 AI 标注' : '显示 AI 标注'}
-                  active={showBoxes && boxCount > 0}
-                  disabled={boxCount === 0}
-                  onClick={() => setShowBoxes((v) => !v)}
-                >
-                  {showBoxes ? <Eye /> : <EyeOff />}
-                </ToolButton>
-                <ToolButton
-                  label='反色'
-                  active={invert}
-                  onClick={() => setInvert((v) => !v)}
-                >
-                  <Contrast />
-                </ToolButton>
-                <ToolButton label='全屏查看' onClick={fullscreen}>
-                  <Maximize />
-                </ToolButton>
-              </div>
             </div>
-
-            {/* 影像 */}
-            <div
-              ref={viewerRef}
-              className='relative flex h-[55vh] min-h-0 bg-black lg:h-auto lg:flex-1'
-            >
-              <FittedImage
-                url={sample ? sample.imageUrl : previewUrl}
-                label={imageName}
-                result={showBoxes ? result : null}
-                scanning={create.isPending}
-                invert={invert}
-              />
-              {/* 四角信息（与常见阅片软件一致） */}
-              <div className='pointer-events-none absolute inset-x-3 top-2 flex justify-between text-[11px] leading-relaxed text-zinc-300/90 tabular-nums'>
-                <span>
-                  {modality}
-                  <br />
-                  {sample ? `示例 ${sample.id}` : '本地上传'}
-                </span>
-                <span className='text-end'>
-                  {invert ? '反色' : '常规'}
-                  <br />
-                  {engineModel ? 'AI 模型' : '演示模式'}
-                </span>
-              </div>
-              <div className='pointer-events-none absolute inset-x-3 bottom-2 flex justify-between text-[11px] text-zinc-300/90'>
-                <span>
-                  {result
-                    ? `AI 标注 ${boxCount} 处${showBoxes ? '' : '（已隐藏）'}`
-                    : ''}
-                </span>
-                <span>仅供教学</span>
-              </div>
-            </div>
-
-            {/* 影像选择：示例缩略图 + 上传 */}
-            <div className='flex shrink-0 gap-2 overflow-x-auto border-t border-white/10 p-2.5'>
-              {samples.map((s) => (
-                <Thumb
-                  key={s.id}
-                  active={s.id === sampleId}
-                  url={s.imageUrl}
-                  title={shortName(s.name)}
-                  subtitle={s.modality}
-                  onClick={() => pickSample(s.id)}
-                />
-              ))}
-              {file && previewUrl && (
-                <Thumb
-                  active={!sample}
-                  url={previewUrl}
-                  title={file.name}
-                  subtitle='本地上传'
-                  onClick={() => {
-                    if (sample) startNew()
-                    setPickedSampleId(null)
-                  }}
-                />
-              )}
-              <button
-                type='button'
-                onClick={() => fileRef.current?.click()}
-                className='flex h-[72px] w-32 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-white/25 text-xs text-zinc-300 transition hover:border-white/50 hover:bg-white/5'
+            <Stepper step={step} done={done} />
+            <div className='flex items-center justify-end gap-1'>
+              <ToolButton
+                label={showBoxes ? '隐藏 AI 标注' : '显示 AI 标注'}
+                active={showBoxes && boxCount > 0}
+                disabled={boxCount === 0}
+                onClick={() => setShowBoxes((v) => !v)}
               >
-                <ImagePlus className='size-5' />
-                上传影像
-                <span className='text-[10px] text-zinc-500'>
-                  PNG / JPG ≤ 8MB
-                </span>
-              </button>
-              <input
-                ref={fileRef}
-                type='file'
-                accept={ACCEPT}
-                className='hidden'
-                onChange={onUpload}
-              />
+                {showBoxes ? <Eye /> : <EyeOff />}
+              </ToolButton>
+              <ToolButton
+                label='反色'
+                active={invert}
+                onClick={() => setInvert((v) => !v)}
+              >
+                <Contrast />
+              </ToolButton>
+              <ToolButton label='全屏查看' onClick={fullscreen}>
+                <Maximize />
+              </ToolButton>
             </div>
-          </Card>
+          </div>
 
-          {/* ===== 判读面板：① 判读意见 → ② AI 结果 → ③ 自评 ===== */}
-          <Card className='min-h-0 gap-0 overflow-hidden py-0 lg:flex lg:flex-col'>
-            <Section
-              icon={PenLine}
-              title='我的判读意见'
-              className='shrink-0'
-              extra={
-                <span className='text-xs text-muted-foreground tabular-nums'>
-                  {opinion.length}/2000
-                </span>
-              }
-            >
-              <Textarea
-                id='opinion'
-                ref={opinionRef}
-                rows={reading ? 2 : 5}
-                maxLength={2000}
-                placeholder={OPINION_PLACEHOLDER}
-                // 出结果后收窄，把空间留给结果区
-                className={cn(
-                  'resize-none text-sm leading-relaxed transition-[min-height]',
-                  reading ? 'min-h-16' : 'min-h-28'
-                )}
-                value={opinion}
-                onChange={(e) => setOpinion(e.target.value)}
-                // Enter 发起判读，Shift+Enter 换行；输入法选词时的回车不触发
-                onKeyDown={(e) => {
-                  if (
-                    e.key !== 'Enter' ||
-                    e.shiftKey ||
-                    e.nativeEvent.isComposing
-                  )
-                    return
-                  e.preventDefault()
-                  if (canAnalyze) analyze()
+          {/* 影像 */}
+          <div
+            ref={viewerRef}
+            className='relative flex h-[55vh] min-h-0 bg-black lg:h-auto lg:flex-1'
+          >
+            <FittedImage
+              url={sample ? sample.imageUrl : previewUrl}
+              label={imageName}
+              annotations={annotations}
+              scanning={create.isPending}
+              invert={invert}
+            />
+            {/* 四角信息（与常见阅片软件一致） */}
+            <div className='pointer-events-none absolute inset-x-3 top-2 flex justify-between text-[11px] leading-relaxed text-zinc-300/90 tabular-nums'>
+              <span>
+                {modality}
+                <br />
+                {sample ? `示例 ${sample.id}` : '本地上传'}
+              </span>
+              <span className='text-end'>
+                {invert ? '反色' : '常规'}
+                <br />
+                {engineModel ? 'AI 模型' : '演示模式'}
+              </span>
+            </div>
+            <div className='pointer-events-none absolute inset-x-3 bottom-2 flex justify-between text-[11px] text-zinc-300/90'>
+              <span>
+                {result
+                  ? `AI 标注 ${boxCount} 处${showBoxes ? '' : '（已隐藏）'}`
+                  : ''}
+              </span>
+              <span>仅供教学</span>
+            </div>
+          </div>
+
+          {/* 影像选择：示例缩略图 + 上传 */}
+          <div className='flex shrink-0 gap-2 overflow-x-auto border-t border-white/10 p-2.5'>
+            {samples.map((s) => (
+              <Thumb
+                key={s.id}
+                active={s.id === sampleId}
+                url={s.imageUrl}
+                title={shortName(s.name)}
+                subtitle={s.modality}
+                onClick={() => pickSample(s.id)}
+              />
+            ))}
+            {file && previewUrl && (
+              <Thumb
+                active={!sample}
+                url={previewUrl}
+                title={file.name}
+                subtitle='本地上传'
+                onClick={() => {
+                  if (sample) startNew()
+                  setPickedSampleId(null)
                 }}
               />
-              <Button
-                size='lg'
-                className='w-full'
-                disabled={!canAnalyze}
-                onClick={analyze}
-              >
-                {create.isPending ? (
-                  <LoaderCircle className='animate-spin' />
-                ) : (
-                  <Sparkles />
-                )}
-                {create.isPending
-                  ? 'AI 判读中…'
-                  : reading
-                    ? '重新判读'
-                    : '开始 AI 判读'}
-              </Button>
-              <p className='text-center text-xs text-muted-foreground'>
-                {opinionReady
-                  ? 'Enter 提交 · Shift + Enter 换行；判读意见与自评会计入学情统计'
-                  : '写下判读意见后才能查看 AI 结果'}
-              </p>
-            </Section>
-
-            <div className='min-h-0 flex-1 overflow-y-auto border-t'>
-              <Section
-                icon={ScanSearch}
-                title='AI 判读结果'
-                extra={
-                  reading &&
-                  !create.isPending &&
-                  (reading.isDemo ? (
-                    <Badge
-                      variant='outline'
-                      className='border-amber-500 text-amber-600'
-                    >
-                      演示结果
-                    </Badge>
-                  ) : (
-                    <span className='text-xs text-muted-foreground tabular-nums'>
-                      耗时 {(reading.result.elapsedMs / 1000).toFixed(1)} 秒
-                    </span>
-                  ))
-                }
-              >
-                {create.isPending ? (
-                  <ResultLoading />
-                ) : !result ? (
-                  <ResultEmpty />
-                ) : (
-                  <ResultView result={result} />
-                )}
-              </Section>
-            </div>
-
-            {reading && result && (
-              <Section
-                icon={CircleCheck}
-                title='对照自评：我的判读与 AI 结论'
-                className='shrink-0 border-t bg-muted/30'
-              >
-                <div className='grid grid-cols-3 gap-2'>
-                  {agreements.map((a) => {
-                    const st = agreementStyle[a]
-                    const on = reading.agreement === a
-                    return (
-                      <button
-                        key={a}
-                        type='button'
-                        aria-pressed={on}
-                        disabled={agree.isPending}
-                        onClick={() => setAgreement(a)}
-                        className={cn(
-                          'flex flex-col items-center gap-1 rounded-lg border bg-background py-2 text-sm font-medium transition hover:bg-accent disabled:opacity-60',
-                          on && st.active
-                        )}
-                      >
-                        <st.icon className={cn('size-5', !on && st.text)} />
-                        {a}
-                      </button>
-                    )
-                  })}
-                </div>
-                {reading.agreement && (
-                  <Completed
-                    agreement={reading.agreement}
-                    nextName={nextSample ? shortName(nextSample.name) : null}
-                    onNext={goNext}
-                    onRetry={retry}
-                  />
-                )}
-              </Section>
             )}
+            <button
+              type='button'
+              onClick={() => fileRef.current?.click()}
+              className='flex h-[72px] w-32 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-white/25 text-xs text-zinc-300 transition hover:border-white/50 hover:bg-white/5'
+            >
+              <ImagePlus className='size-5' />
+              上传影像
+              <span className='text-[10px] text-zinc-500'>PNG / JPG ≤ 8MB</span>
+            </button>
+            <input
+              ref={fileRef}
+              type='file'
+              accept={ACCEPT}
+              className='hidden'
+              onChange={onUpload}
+            />
+          </div>
+        </Card>
 
-            <p className='flex shrink-0 items-center gap-1.5 border-t px-4 py-2 text-[11px] text-muted-foreground'>
-              <ShieldAlert className='size-3.5 shrink-0' />
-              {engineModel
-                ? 'AI 结果可能有误，仅供教学参考，不可用于临床诊断。'
-                : '当前未启用 AI 模型，判读结果为演示数据，不可用于临床诊断。'}
+        {/* ===== 判读面板：① 判读意见 → ② AI 结果 → ③ 自评 ===== */}
+        <Card className='min-h-0 gap-0 overflow-hidden py-0 lg:flex lg:flex-col'>
+          <Section
+            icon={PenLine}
+            title='我的判读意见'
+            className='shrink-0'
+            extra={
+              <span className='text-xs text-muted-foreground tabular-nums'>
+                {opinion.length}/2000
+              </span>
+            }
+          >
+            <Textarea
+              id='opinion'
+              ref={opinionRef}
+              rows={reading ? 2 : 5}
+              maxLength={2000}
+              placeholder={OPINION_PLACEHOLDER}
+              // 出结果后收窄，把空间留给结果区
+              className={cn(
+                'resize-none text-sm leading-relaxed transition-[min-height]',
+                reading ? 'min-h-16' : 'min-h-28'
+              )}
+              value={opinion}
+              onChange={(e) => setOpinion(e.target.value)}
+              // Enter 发起判读，Shift+Enter 换行；输入法选词时的回车不触发
+              onKeyDown={(e) => {
+                if (
+                  e.key !== 'Enter' ||
+                  e.shiftKey ||
+                  e.nativeEvent.isComposing
+                )
+                  return
+                e.preventDefault()
+                if (canAnalyze) analyze()
+              }}
+            />
+            <Button
+              size='lg'
+              className='w-full'
+              disabled={!canAnalyze}
+              onClick={analyze}
+            >
+              {create.isPending ? (
+                <LoaderCircle className='animate-spin' />
+              ) : (
+                <Sparkles />
+              )}
+              {create.isPending
+                ? 'AI 判读中…'
+                : reading
+                  ? '重新判读'
+                  : '开始 AI 判读'}
+            </Button>
+            <p className='text-center text-xs text-muted-foreground'>
+              {opinionReady
+                ? 'Enter 提交 · Shift + Enter 换行；判读意见与自评会计入学情统计'
+                : '写下判读意见后才能查看 AI 结果'}
             </p>
-          </Card>
-        </div>
-      </Main>
+          </Section>
+
+          <div className='min-h-0 flex-1 overflow-y-auto border-t'>
+            <Section
+              icon={ScanSearch}
+              title='AI 判读结果'
+              extra={
+                reading &&
+                !create.isPending &&
+                (reading.isDemo ? (
+                  <Badge
+                    variant='outline'
+                    className='border-amber-500 text-amber-600'
+                  >
+                    演示结果
+                  </Badge>
+                ) : (
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    耗时 {(reading.result.elapsedMs / 1000).toFixed(1)} 秒
+                  </span>
+                ))
+              }
+            >
+              {create.isPending ? (
+                <ResultLoading />
+              ) : !result ? (
+                <ResultEmpty />
+              ) : (
+                <ResultView result={result} />
+              )}
+            </Section>
+          </div>
+
+          {reading && result && (
+            <Section
+              icon={CircleCheck}
+              title='对照自评：我的判读与 AI 结论'
+              className='shrink-0 border-t bg-muted/30'
+            >
+              <div className='grid grid-cols-3 gap-2'>
+                {agreements.map((a) => {
+                  const st = agreementStyle[a]
+                  const on = reading.agreement === a
+                  return (
+                    <button
+                      key={a}
+                      type='button'
+                      aria-pressed={on}
+                      disabled={agree.isPending}
+                      onClick={() => setAgreement(a)}
+                      className={cn(
+                        'flex flex-col items-center gap-1 rounded-lg border bg-background py-2 text-sm font-medium transition hover:bg-accent disabled:opacity-60',
+                        on && st.active
+                      )}
+                    >
+                      <st.icon className={cn('size-5', !on && st.text)} />
+                      {a}
+                    </button>
+                  )
+                })}
+              </div>
+              {reading.agreement && (
+                <Completed
+                  agreement={reading.agreement}
+                  nextName={nextSample ? shortName(nextSample.name) : null}
+                  onNext={goNext}
+                  onRetry={retry}
+                />
+              )}
+            </Section>
+          )}
+
+          <p className='flex shrink-0 items-center gap-1.5 border-t px-4 py-2 text-[11px] text-muted-foreground'>
+            <ShieldAlert className='size-3.5 shrink-0' />
+            {engineModel
+              ? 'AI 结果可能有误，仅供教学参考，不可用于临床诊断。'
+              : '当前未启用 AI 模型，判读结果为演示数据，不可用于临床诊断。'}
+          </p>
+        </Card>
+      </div>
 
       <HistorySheet open={showHistory} onOpenChange={setShowHistory} />
     </>
   )
 }
 
-/* ===================== 标题栏 ===================== */
+/* ===================== 流程步骤 ===================== */
 
 const STEPS = ['独立判读', 'AI 判读', '对照自评']
 
+/** 流程步骤（位于深色查看器工具栏中间）：已完成为绿色打勾，当前为白色圆环，未到为灰色；窄屏只显示圆点 */
 function Stepper({ step, done }: { step: number; done: boolean }) {
   return (
-    <ol className='hidden items-center gap-2 text-sm md:flex'>
+    <ol
+      className='flex shrink-0 items-center gap-2 text-xs'
+      aria-label='判读流程'
+    >
       {STEPS.map((label, i) => {
         const n = i + 1
         const finished = n < step || done
         const current = n === step && !done
         return (
-          <li key={label} className='flex items-center gap-2'>
+          <li
+            key={label}
+            className='flex items-center gap-2'
+            aria-current={current ? 'step' : undefined}
+          >
             {i > 0 && (
               <span
+                aria-hidden
                 className={cn(
-                  'h-px w-8 bg-border',
-                  (finished || current) && 'bg-primary'
+                  'h-0.5 w-4 rounded-full xl:w-6',
+                  finished || current ? 'bg-white/40' : 'bg-zinc-700'
                 )}
               />
             )}
             <span
               className={cn(
-                'flex size-6 items-center justify-center rounded-full border text-xs font-semibold transition-colors',
-                finished && 'border-primary bg-primary text-primary-foreground',
-                current && 'border-primary text-primary ring-4 ring-primary/15'
+                'flex size-6 items-center justify-center rounded-full border-2 text-[11px] font-semibold transition-colors',
+                finished
+                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                  : current
+                    ? 'border-white text-white ring-[3px] ring-white/25'
+                    : 'border-zinc-600 text-zinc-500'
               )}
             >
-              {finished ? <CircleCheck className='size-3.5' /> : n}
+              {finished ? <Check className='size-3.5' strokeWidth={3} /> : n}
             </span>
             <span
               className={cn(
-                'text-muted-foreground',
-                (finished || current) && 'font-medium text-foreground'
+                'hidden whitespace-nowrap xl:inline',
+                finished || current
+                  ? 'font-medium text-zinc-100'
+                  : 'text-zinc-500'
               )}
             >
               {label}
@@ -596,113 +626,6 @@ function Stepper({ step, done }: { step: number; done: boolean }) {
         )
       })}
     </ol>
-  )
-}
-
-function EngineStatus({ model }: { model: string | null }) {
-  return (
-    <span
-      className={cn(
-        'flex h-9 items-center gap-2 rounded-md border px-3 text-xs',
-        model
-          ? 'border-emerald-500/30 bg-emerald-500/5'
-          : 'border-amber-500/40 bg-amber-500/5'
-      )}
-      title={model ? '已连接 AI 判读模型' : '未启用 AI 模型，结果为演示数据'}
-    >
-      <span className='relative flex size-2'>
-        {model && (
-          <span className='absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60' />
-        )}
-        <span
-          className={cn(
-            'relative inline-flex size-2 rounded-full',
-            model ? 'bg-emerald-500' : 'bg-amber-500'
-          )}
-        />
-      </span>
-      <span className='text-muted-foreground'>
-        {model ? '模型已连接' : '演示模式'}
-      </span>
-      {model && <span className='font-medium'>{model}</span>}
-    </span>
-  )
-}
-
-/* ===================== 查看器 ===================== */
-
-function ToolButton({
-  label,
-  active,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string
-  active?: boolean
-  disabled?: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type='button'
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'flex size-8 items-center justify-center rounded-md text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4',
-        active && 'bg-white/15 text-white'
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-function Thumb({
-  active,
-  url,
-  title,
-  subtitle,
-  onClick,
-}: {
-  active: boolean
-  url: string | null
-  title: string
-  subtitle: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type='button'
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'group relative h-[72px] w-36 shrink-0 overflow-hidden rounded-md border border-white/10 bg-zinc-900 text-start transition',
-        active
-          ? 'border-primary ring-2 ring-primary'
-          : 'opacity-70 hover:opacity-100'
-      )}
-    >
-      {url && (
-        <img
-          src={url}
-          alt=''
-          className='absolute inset-0 size-full object-cover transition-transform group-hover:scale-105'
-        />
-      )}
-      <span className='absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2 pt-4 pb-1.5'>
-        <span className='block truncate text-xs font-medium text-white'>
-          {title}
-        </span>
-        <span className='block truncate text-[10px] text-zinc-300'>
-          {subtitle}
-        </span>
-      </span>
-    </button>
   )
 }
 
@@ -757,33 +680,6 @@ function Completed({
         </Button>
       </div>
     </div>
-  )
-}
-
-function Section({
-  icon: Icon,
-  title,
-  extra,
-  className,
-  children,
-}: {
-  icon: LucideIcon
-  title: string
-  extra?: ReactNode
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <section className={cn('space-y-3 p-4', className)}>
-      <div className='flex items-center justify-between gap-2'>
-        <h2 className='flex items-center gap-2 font-semibold'>
-          <Icon className='size-4 text-primary' />
-          {title}
-        </h2>
-        {extra}
-      </div>
-      {children}
-    </section>
   )
 }
 
@@ -1040,199 +936,5 @@ function HistorySheet({
         )}
       </SheetContent>
     </Sheet>
-  )
-}
-
-/* ===================== 影像与标注 ===================== */
-
-/** 影像按所在区域等比缩放（尽量撑满），标注框叠加在图像上，单位为图像宽高百分比 */
-function FittedImage({
-  url,
-  label,
-  result,
-  scanning,
-  invert,
-}: {
-  url: string | null
-  label: string
-  result: AiResult | null
-  scanning: boolean
-  invert: boolean
-}) {
-  const areaRef = useRef<HTMLDivElement>(null)
-  const [area, setArea] = useState<{ w: number; h: number } | null>(null)
-  // 记录图像原始尺寸时带上 url，切换图像后旧尺寸自动失效
-  const [natural, setNatural] = useState<{
-    url: string
-    w: number
-    h: number
-  } | null>(null)
-
-  useEffect(() => {
-    const el = areaRef.current
-    if (!el) return
-    const ro = new ResizeObserver(([entry]) =>
-      setArea({ w: entry.contentRect.width, h: entry.contentRect.height })
-    )
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-
-  const nat = natural && natural.url === url ? natural : null
-  const scale = area && nat ? Math.min(area.w / nat.w, area.h / nat.h) : 0
-  const size = scale
-    ? { width: nat!.w * scale, height: nat!.h * scale }
-    : undefined
-
-  // 编号与「异常发现」列表一致；没有定位框的所见不画框
-  const boxes = result?.findings.map(
-    (f, i) =>
-      f.box && (
-        <LesionBox
-          key={`${i}-${f.label}`}
-          index={i}
-          confidence={f.confidence}
-          box={f.box}
-        />
-      )
-  )
-  const overlay = (
-    <>
-      {scanning && <ScanOverlay />}
-      <div className='pointer-events-none absolute inset-0'>{boxes}</div>
-    </>
-  )
-
-  return (
-    <div
-      ref={areaRef}
-      // 上下留出四角信息文字的位置
-      className='relative flex min-h-0 flex-1 items-center justify-center overflow-hidden py-9'
-    >
-      {url ? (
-        <div className={cn('relative', !size && 'invisible')} style={size}>
-          <img
-            key={url}
-            src={url}
-            alt={label}
-            className={cn(
-              'block size-full transition-[filter]',
-              invert && 'invert'
-            )}
-            onLoad={(e) =>
-              setNatural({
-                url,
-                w: e.currentTarget.naturalWidth,
-                h: e.currentTarget.naturalHeight,
-              })
-            }
-          />
-          {overlay}
-        </div>
-      ) : (
-        <MedicalImagePlaceholder label={label} className='size-full'>
-          {overlay}
-        </MedicalImagePlaceholder>
-      )}
-    </div>
-  )
-}
-
-/** 分析中：网格 + 上下往返的扫描光束 + 四角取景框 + 状态提示 */
-function ScanOverlay() {
-  return (
-    <div
-      className='pointer-events-none absolute inset-0 animate-in overflow-hidden duration-300 fade-in-0'
-      aria-hidden
-    >
-      <div className='ai-scan-grid absolute inset-0 bg-cyan-500/5' />
-      <div className='ai-scan-beam absolute inset-x-0 h-24 -translate-y-1/2 bg-[linear-gradient(to_bottom,transparent,rgb(34_211_238/0.22)_50%,transparent)]'>
-        <div className='absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-cyan-300 shadow-[0_0_12px_2px_rgb(34_211_238/0.8)]' />
-      </div>
-      <Corners className='inset-3 border-cyan-300/90' size='size-6' />
-      <div className='absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-cyan-300/40 bg-black/60 px-3 py-1 text-xs text-cyan-100 backdrop-blur-sm'>
-        <span className='relative flex size-2'>
-          <span className='absolute inline-flex size-full animate-ping rounded-full bg-cyan-300 opacity-75' />
-          <span className='relative inline-flex size-2 rounded-full bg-cyan-300' />
-        </span>
-        AI 正在分析影像…
-      </div>
-    </div>
-  )
-}
-
-/** 四角括号：定位到父元素 absolute 区域的四个角 */
-function Corners({ className, size }: { className?: string; size: string }) {
-  const base = cn('absolute', size)
-  return (
-    <div className={cn('absolute', className)}>
-      <span
-        className={cn(
-          base,
-          'top-0 left-0 rounded-tl-sm border-t-2 border-l-2 border-inherit'
-        )}
-      />
-      <span
-        className={cn(
-          base,
-          'top-0 right-0 rounded-tr-sm border-t-2 border-r-2 border-inherit'
-        )}
-      />
-      <span
-        className={cn(
-          base,
-          'bottom-0 left-0 rounded-bl-sm border-b-2 border-l-2 border-inherit'
-        )}
-      />
-      <span
-        className={cn(
-          base,
-          'right-0 bottom-0 rounded-br-sm border-r-2 border-b-2 border-inherit'
-        )}
-      />
-    </div>
-  )
-}
-
-/** 病灶标注：半透明填充 + 呼吸光晕 + 四角括号 + 标签（编号 · 置信度，完整描述见右侧列表） */
-function LesionBox({
-  index,
-  confidence,
-  box,
-}: {
-  index: number
-  confidence: number
-  box: { x: number; y: number; w: number; h: number }
-}) {
-  // 靠近顶部时标签放到框下方，避免被裁掉
-  const labelBelow = box.y < 8
-  return (
-    <div
-      className='ai-box absolute'
-      style={{
-        left: `${box.x}%`,
-        top: `${box.y}%`,
-        width: `${box.w}%`,
-        height: `${box.h}%`,
-        animationDelay: `${index * 150}ms`,
-      }}
-    >
-      <div className='ai-box-glow absolute inset-0 rounded-[3px] border border-rose-300/30 bg-rose-500/8' />
-      <Corners
-        className='-inset-0.5 border-rose-500 drop-shadow-[0_0_3px_rgb(244_63_94/0.9)]'
-        size='size-4'
-      />
-      <span
-        className={cn(
-          'absolute -left-0.5 flex items-center gap-1 rounded-sm bg-rose-500/90 py-0.5 ps-0.5 pe-1.5 text-[10px] leading-none whitespace-nowrap text-white shadow-md backdrop-blur-sm',
-          labelBelow ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
-        )}
-      >
-        <span className='flex size-3.5 shrink-0 items-center justify-center rounded-[2px] bg-white text-[9px] font-semibold text-rose-600'>
-          {index + 1}
-        </span>
-        <span className='tabular-nums'>{(confidence * 100).toFixed(0)}%</span>
-      </span>
-    </div>
   )
 }

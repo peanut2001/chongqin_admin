@@ -129,3 +129,23 @@ class AiReading(db.Model):
     sample = relationship("AiSample")
     upload = relationship("Upload")
     user = relationship("User")
+
+
+class TrainingAttempt(db.Model):
+    """一次病例训练：逐阶段保存学生的思考、点评与参考要点，供学生回看、教师了解推理过程。"""
+
+    __tablename__ = "training_attempts"
+    __table_args__ = (Index("ix_training_attempts_user_created", "user_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    case_id: Mapped[str] = mapped_column(ForeignKey("training_cases.id", ondelete="CASCADE"), index=True)
+    # [{stage, answer, feedback, source, reference, at}]，按阶段顺序追加；只随记录整体读取
+    answers: Mapped[list[dict]] = mapped_column(JSONB, default=list)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+    case = relationship("TrainingCase")
+    user = relationship("User")

@@ -18,6 +18,9 @@ dist-ssr
 deploy/certs/
 *.dump
 
+# 院内病例（含真实患者影像，已脱敏）：仓库公开，不能提交；用 flask training import 导入
+backend/content-private/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

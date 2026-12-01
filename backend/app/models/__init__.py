@@ -1,4 +1,4 @@
-from app.models.activity import AiReading, CaseView, PracticeAttempt, PracticeSession
+from app.models.activity import AiReading, CaseView, PracticeAttempt, PracticeSession, TrainingAttempt
 from app.models.content import (
     AiSample,
     AppSetting,
@@ -8,6 +8,7 @@ from app.models.content import (
     Question,
     QuestionImage,
     QuestionSet,
+    TrainingCase,
 )
 from app.models.identity import (
     AuditLog,
@@ -36,6 +37,8 @@ __all__ = [
     "RevokedToken",
     "SchoolClass",
     "Semester",
+    "TrainingAttempt",
+    "TrainingCase",
     "Upload",
     "User",
     "semester_classes",

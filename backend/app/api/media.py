@@ -2,7 +2,8 @@
 - 头像：凭不可猜测的上传 id 公开访问（换头像即换 id，可长期缓存）；
 - 病例图片：开放获取内容，凭不透明 id 公开访问，地址中不含病例编号；
 - 题目配图：签名地址，与病例库中的地址不同，无法据此反查病例；
-- AI 判读上传图片：签名地址，1 小时内有效。
+- AI 判读上传图片：签名地址，1 小时内有效；
+- 病例训练图片（院内病例，已脱敏但不公开）：签名地址，1 小时内有效。
 """
 
 from pathlib import Path
@@ -63,3 +64,17 @@ def upload_file(token: str):
     if upload is None:
         raise not_found("图片")
     return media.send_upload(upload, cache_seconds=3600)
+
+
+@bp.get("/media/training-images/<token>")
+def training_image(token: str):
+    key = signing.read_training_image_token(token)
+    if key is None:
+        raise ApiError(403, "link_expired", "图片链接无效或已过期，请刷新页面。")
+    root = Path(current_app.config["UPLOAD_DIR"]) / "training"
+    if not (root / key).is_file():
+        raise not_found("图片")
+    # 签名有效期 1 小时，浏览器缓存不超过这个时间，且不允许共享缓存
+    resp = send_from_directory(root, key, max_age=3600)
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return media.apply_safe_headers(resp, resp.mimetype)

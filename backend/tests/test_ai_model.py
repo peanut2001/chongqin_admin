@@ -254,7 +254,7 @@ def test_model_failure_saves_nothing(app, client, make_user, auth_headers, conte
     before = set(upload_dir.iterdir()) if upload_dir.exists() else set()
     resp = client.post(
         "/api/ai/readings",
-        data={"file": (io.BytesIO(_png()), "x.png"), "modality": "胸部 CT", "opinion": "未见明显异常"},
+        data={"file": (io.BytesIO(_png()), "x.png"), "modality": "腹部超声", "opinion": "未见明显异常"},
         headers=h,
         content_type="multipart/form-data",
     )

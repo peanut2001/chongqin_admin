@@ -163,8 +163,40 @@ class AiSample(db.Model):
     )
     demo_result: Mapped[dict] = mapped_column(JSONB)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # 内容文件中已移除的示例只停用、不删除（历史判读记录仍引用它们）
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
 
     case_image: Mapped[CaseImage | None] = relationship()
+
+
+class TrainingCase(db.Model):
+    """病例训练：按「临床资料 → 图像判读 → 鉴别 → …」分阶段引导学生推理（flask training import 导入）。
+
+    院内病例含真实患者影像（已脱敏），内容文件不进仓库；图片存放在 UPLOAD_DIR/training/ 下，
+    通过限时签名链接访问。各阶段结构见 cli/training.py 的 StageIn。
+    """
+
+    __tablename__ = "training_cases"
+    __table_args__ = (CheckConstraint(_in("difficulty", DIFFICULTIES), name="difficulty"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)  # TC-0001
+    # 训练开始前展示的标题，不能透露诊断（如「心悸伴腹胀」）
+    title: Mapped[str] = mapped_column(Text)
+    # 最终诊断与所属病种，完成训练后才返回
+    diagnosis: Mapped[str] = mapped_column(Text)
+    # 课程章节取自病种（DiseaseTopic.chapter）
+    topic_id: Mapped[str | None] = mapped_column(ForeignKey("disease_topics.id"))
+    difficulty: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text)
+    # [{key, caption, width, height}]，key 相对 UPLOAD_DIR/training
+    images: Mapped[list[dict]] = mapped_column(JSONB)
+    # [{key, title, goal, materials, images, question, placeholder, reference, hint}]
+    stages: Mapped[list[dict]] = mapped_column(JSONB)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+
+    topic: Mapped[DiseaseTopic | None] = relationship()
 
 
 class AppSetting(db.Model):
