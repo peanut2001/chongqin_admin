@@ -121,4 +121,4 @@ CI（`.github/workflows/ci.yml`）在推送 `main` 时运行前端的 lint、格
 
 ## 致谢与许可证
 
-前端界面基于 [shadcn-admin](https://github.com/satnaing/shadcn-admin)（MIT License，© Sat Naing）改造。本项目以 [MIT License](LICENSE) 发布。
+前端界面基于 [shadcn-admin](https://github.com/satnaing/shadcn-admin)（MIT License，© Sat Naing）改造。本项目以 [MIT License](LICENSE) 发布（© 2026 peanut2001）。
