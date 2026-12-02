@@ -4,15 +4,15 @@
 
 ## 功能
 
-| 模块 | 说明 | 可见角色 |
-|---|---|---|
-| 教学总览 | 学期进度、学习数据概览 | 全部 |
-| 病例库浏览 | 按系统、病种浏览病例图文，记录浏览时长 | 全部 |
-| 题库练习 | 按题集练习、即时判分、练习记录 | 全部 |
-| AI 图像判读 | 上传或选取超声图像，由大模型给出判读结果；病例引导式训练 | 全部 |
-| 学情统计 | 章节掌握度（按课程六大系统）、学生画像、AI 学习建议 | 管理员、教师 |
-| 用户 / 班级 / 学期 | 账号管理（含邀请、批量操作）、授课班级、学期设置 | 管理员 |
-| 设置 | 个人资料、头像、密码、外观；AI 模型配置（仅管理员） | 全部 |
+| 模块               | 说明                                                     | 可见角色     |
+| ------------------ | -------------------------------------------------------- | ------------ |
+| 教学总览           | 学期进度、学习数据概览                                   | 全部         |
+| 病例库浏览         | 按系统、病种浏览病例图文，记录浏览时长                   | 全部         |
+| 题库练习           | 按题集练习、即时判分、练习记录                           | 全部         |
+| AI 图像判读        | 上传或选取超声图像，由大模型给出判读结果；病例引导式训练 | 全部         |
+| 学情统计           | 章节掌握度（按课程六大系统）、学生画像、AI 学习建议      | 管理员、教师 |
+| 用户 / 班级 / 学期 | 账号管理（含邀请、批量操作）、授课班级、学期设置         | 管理员       |
+| 设置               | 个人资料、头像、密码、外观；AI 模型配置（仅管理员）      | 全部         |
 
 ## 技术栈
 
@@ -65,10 +65,10 @@ docker compose -f docker-compose.dev.yml exec api flask seed all
 
 打开 <http://localhost:5173>。开发环境开启了演示登录，可以用 `admin@demo.com`、`teacher@demo.com`、`student@demo.com` 登录，密码 `demo1234`。
 
-| 端口 | 服务 |
-|---|---|
-| 5173 | 前端（`/api` 代理到后端） |
-| 5000 | 后端接口 |
+| 端口 | 服务                                          |
+| ---- | --------------------------------------------- |
+| 5173 | 前端（`/api` 代理到后端）                     |
+| 5000 | 后端接口                                      |
 | 5433 | PostgreSQL（账号、密码、库名均为 `chongqin`） |
 
 不用 Docker 跑前端时：`pnpm install && pnpm dev`，`/api` 默认代理到 `http://localhost:5000`（可用 `VITE_API_PROXY_TARGET` 修改）。
@@ -77,16 +77,16 @@ docker compose -f docker-compose.dev.yml exec api flask seed all
 
 在 `api` 容器内执行（`docker compose -f docker-compose.dev.yml exec api <命令>`）：
 
-| 命令 | 作用 |
-|---|---|
-| `flask seed all` | 一键初始化演示环境 |
-| `flask seed accounts` | 创建当前学期、班级与演示账号 |
-| `flask seed history` | 重新生成演示学习记录 |
-| `flask content import` | 导入 / 更新 `backend/content` 中的教学内容 |
-| `flask content licenses` | 按许可统计已发布病例 |
-| `flask training import <目录>` | 导入病例训练（见下文“院内病例”） |
-| `flask users create-admin` | 交互式创建管理员账号 |
-| `flask db migrate -m "说明"` | 修改模型后生成迁移 |
+| 命令                           | 作用                                       |
+| ------------------------------ | ------------------------------------------ |
+| `flask seed all`               | 一键初始化演示环境                         |
+| `flask seed accounts`          | 创建当前学期、班级与演示账号               |
+| `flask seed history`           | 重新生成演示学习记录                       |
+| `flask content import`         | 导入 / 更新 `backend/content` 中的教学内容 |
+| `flask content licenses`       | 按许可统计已发布病例                       |
+| `flask training import <目录>` | 导入病例训练（见下文“院内病例”）           |
+| `flask users create-admin`     | 交互式创建管理员账号                       |
+| `flask db migrate -m "说明"`   | 修改模型后生成迁移                         |
 
 ## 测试与检查
 
